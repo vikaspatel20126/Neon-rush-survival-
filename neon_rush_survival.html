@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEON RUSH: SURVIVAL — Games By Vikas</title>
+<style>
+:root{--cyan:#51f6ff;--pink:#ff4edb;--gold:#ffe27a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050817;color:#eafaff;font-family:Inter,system-ui,Segoe UI,sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100vh;background:#050817}
+#hud{position:fixed;inset:0;pointer-events:none;padding:14px 16px;display:none}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.pill{background:#07152bd9;border:1px solid #51f6ff55;border-radius:12px;padding:8px 12px;box-shadow:0 0 18px #00d9ff22;font-weight:800;font-size:13px;letter-spacing:.5px}
+#healthWrap{width:min(34vw,190px);height:9px;background:#17243a;border-radius:9px;margin-top:7px;overflow:hidden;border:1px solid #ffffff25}#health{height:100%;width:100%;background:linear-gradient(90deg,#39f5d0,#51f6ff);box-shadow:0 0 12px #51f6ff}
+#bottom{position:fixed;bottom:14px;left:14px;right:14px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
+.control{pointer-events:auto;width:68px;height:68px;border:1px solid #69efff77;border-radius:50%;background:#0b1d35aa;color:white;font-size:25px;font-weight:900;box-shadow:0 0 20px #16dfff2b;touch-action:none}
+#stick{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px);gap:2px;pointer-events:auto}#stick button{border:1px solid #69efff66;border-radius:10px;background:#0b1d35bb;color:white;font-size:19px}#stick button:nth-child(1){grid-column:2}#stick button:nth-child(2){grid-column:1;grid-row:2}#stick button:nth-child(3){grid-column:2;grid-row:2}#stick button:nth-child(4){grid-column:3;grid-row:2}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 40%,#13264c99,#030611ed 72%);text-align:center}
+.panel{width:min(560px,94vw);padding:28px 24px;border:1px solid #5beaff66;border-radius:24px;background:linear-gradient(145deg,#0d1c38ed,#080d20f2);box-shadow:0 0 70px #00cfff20, inset 0 0 35px #2b6b9b14}
+.brand{font-size:11px;letter-spacing:4px;color:#7defff;font-weight:900}.logo{font-size:clamp(34px,8vw,62px);font-weight:1000;line-height:.95;letter-spacing:-2px;margin:12px 0;background:linear-gradient(90deg,#fff,#55f5ff 45%,#ff55d9);-webkit-background-clip:text;color:transparent;text-shadow:0 0 35px #28dfff33}
+.sub{color:#9eb6d4;font-size:14px;line-height:1.55;max-width:420px;margin:12px auto 20px}
+button.action{border:0;border-radius:12px;padding:14px 28px;background:linear-gradient(100deg,#37dff4,#a44dff);color:#04101d;font-weight:1000;letter-spacing:1px;font-size:15px;box-shadow:0 8px 30px #35dff744;cursor:pointer}
+.secondary{margin-left:8px;background:#172a48!important;color:#dffaff!important;border:1px solid #6cecff55!important;box-shadow:none!important}
+.stats{display:flex;justify-content:center;gap:18px;color:#9cb4d2;font-size:12px;margin:18px 0 0}.stats b{display:block;color:#eafaff;font-size:18px}
+#toast{position:fixed;top:18%;left:50%;transform:translateX(-50%);font-weight:900;color:#fff;text-shadow:0 0 14px #54efff;pointer-events:none}
+@media(max-width:600px){.panel{padding:24px 16px}.stats{gap:10px}.control{width:58px;height:58px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="top">
+  <div><div class="pill">❤ <span id="hpText">100</span>% <div id="healthWrap"><div id="health"></div></div></div></div>
+  <div class="pill">LEVEL <span id="level">1</span> · SCORE <span id="score">0</span></div>
+  <div class="pill">✦ <span id="coins">0</span></div>
+ </div>
+</div>
+<div id="bottom">
+ <div id="stick">
+  <button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+ </div>
+ <button class="control" id="dash">⚡</button>
+</div>
+<div id="overlay"><div class="panel">
+ <div class="brand">GAMES BY VIKAS PRESENTS</div>
+ <div class="logo">NEON RUSH<br>SURVIVAL</div>
+ <div class="sub">A neon-soaked arena. Survive the drone waves, collect energy cores and make it through all 10 levels.</div>
+ <button class="action" id="start">START GAME</button>
+ <div class="stats"><div><b>10</b>LEVELS</div><div><b>∞</b>NEON ACTION</div><div><b>⚡</b>POWER DASH</div></div>
+ <div class="sub" style="font-size:11px;margin-bottom:0">Move: WASD / Arrow Keys · Dash: Space · Mobile: on-screen controls</div>
+</div></div>
+<div id="toast"></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const $=id=>document.getElementById(id);
+let state='menu',player, enemies=[],cores=[],particles=[],keys={},score=0,coins=0,level=1,wave=0,last=0,spawn=0,shake=0,high=+(localStorage.neonRushHigh||0),dashCool=0,toastTimer=0;
+const rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function reset(){player={x:W/2,y:H/2,r:13,hp:100,speed:235,inv:0,dash:0,angle:0};enemies=[];cores=[];particles=[];score=0;coins=0;level=1;wave=0;spawn=0;dashCool=0;hud();for(let i=0;i<3;i++)spawnEnemy()}
+function hud(){$('hpText').textContent=Math.max(0,Math.ceil(player?.hp||100));$('health').style.width=Math.max(0,player?.hp||100)+'%';$('level').textContent=level;$('score').textContent=score;$('coins').textContent=coins}
+function announce(s){$('toast').textContent=s;toastTimer=1.7}
+function burst(x,y,color,n=12){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),v=rand(45,220);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.25,.7),max:.7,color,r:rand(1.5,4)})}}
+function spawnEnemy(){let side=Math.floor(rand(0,4)),x=side===0?rand(0,W):side===1?W+20:side===2?rand(0,W):-20,y=side===0?-20:side===1?rand(0,H):side===2?H+20:rand(0,H);let r=rand(10,16)+level*.4;enemies.push({x,y,r,hp:1+Math.floor(level/4),speed:rand(45,75)+level*5,phase:rand(0,7),color:Math.random()<.5?'#ff4edb':'#ff9d5c'})}
+function core(x,y){cores.push({x,y,r:7,life:10,phase:rand(0,7)})}
+function dash(){if(state!=='play'||dashCool>0)return;player.dash=.19;dashCool=2.2;player.inv=.25;burst(player.x,player.y,'#51f6ff',18)}
+function start(){reset();state='play';$('overlay').style.display='none';$('hud').style.display='block';$('bottom').style.display='flex';last=performance.now();requestAnimationFrame(loop)}
+$('start').onclick=start;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.key===' ')dash();if(e.key.toLowerCase()==='p'&&state==='play')pause()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();keys['mobile'+d]=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys['mobile'+d]=false))});
+$('dash').addEventListener('pointerdown',e=>{e.preventDefault();dash()});
+function pause(){state='pause';$('overlay').style.display='grid';$('overlay').querySelector('.brand').textContent='SYSTEM PAUSED';$('overlay').querySelector('.logo').innerHTML='TAKE A<br>BREATHER';$('overlay').querySelector('.sub').textContent='Your run is paused. Ready when you are.';$('start').textContent='RESUME';$('start').onclick=()=>{state='play';$('overlay').style.display='none';last=performance.now();requestAnimationFrame(loop)}}
+function finish(win=false){state='end';high=Math.max(high,score);localStorage.neonRushHigh=high;$('hud').style.display='none';$('bottom').style.display='none';$('overlay').style.display='grid';$('overlay').querySelector('.brand').textContent='GAMES BY VIKAS · RUN COMPLETE';$('overlay').querySelector('.logo').innerHTML=win?'YOU<br>CONQUERED':'RUN<br>OVER';$('overlay').querySelector('.sub').textContent=(win?'All 10 levels cleared! ':'Good run! ')+'Score: '+score+' · Cores: '+coins+' · Best: '+high+'.';$('start').textContent='PLAY AGAIN';$('start').onclick=start}
+function update(dt){
+ if(state!=='play')return;let dx=(keys.d||keys.arrowright||keys.mobileright?1:0)-(keys.a||keys.arrowleft||keys.mobileleft?1:0),dy=(keys.s||keys.arrowdown||keys.mobiledown?1:0)-(keys.w||keys.arrowup||keys.mobileup?1:0),len=Math.hypot(dx,dy)||1;
+ if(dx||dy){player.angle=Math.atan2(dy,dx);player.x+=dx/len*player.speed*dt*(player.dash>0?3.2:1);player.y+=dy/len*player.speed*dt*(player.dash>0?3.2:1)}
+ player.x=Math.max(player.r,Math.min(W-player.r,player.x));player.y=Math.max(player.r,Math.min(H-player.r,player.y));
+ player.dash=Math.max(0,player.dash-dt);player.inv=Math.max(0,player.inv-dt);dashCool=Math.max(0,dashCool-dt);
+ spawn-=dt;if(spawn<=0){spawn=Math.max(.32,1.3-level*.075);spawnEnemy();if(level>=4&&Math.random()<.3)spawnEnemy()}
+ enemies.forEach(e=>{let a=Math.atan2(player.y-e.y,player.x-e.x);e.x+=Math.cos(a)*e.speed*dt;e.y+=Math.sin(a)*e.speed*dt;e.phase+=dt*3;if(dist(e,player)<e.r+player.r&&player.inv<=0){player.hp-=17;player.inv=.65;shake=8;burst(player.x,player.y,'#ff4edb',10);hud()}});
+ for(let i=enemies.length-1;i>=0;i--){let e=enemies[i];if(e.hp<=0){burst(e.x,e.y,e.color,13);score+=100;if(Math.random()<.55)core(e.x,e.y);enemies.splice(i,1)}}
+ for(let i=cores.length-1;i>=0;i--){let c=cores[i];c.life-=dt;c.phase+=dt*4;if(dist(c,player)<c.r+player.r+5){coins++;score+=50;burst(c.x,c.y,'#ffe27a',9);cores.splice(i,1);hud()}else if(c.life<=0)cores.splice(i,1)}
+ particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.97;p.vy*=.97;p.life-=dt});particles=particles.filter(p=>p.life>0);
+ // Auto pulse clears nearby drones, strongest while dashing.
+ enemies.forEach(e=>{let d=dist(e,player);if(d<player.r+e.r+5&&player.dash>0)e.hp=0});
+ wave+=dt;if(wave>24+level*2){if(level===10){finish(true);return}level++;wave=0;announce('LEVEL '+level+' — INCOMING WAVE');for(let i=0;i<level+1;i++)spawnEnemy();hud()}
+ if(player.hp<=0){finish();return}if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').textContent=''}
+ hud();
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);let g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#08152d');g.addColorStop(1,'#090719');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // grid
+ ctx.save();ctx.strokeStyle='#36d9ff12';ctx.lineWidth=1;let gap=42,off=(performance.now()*.012)%gap;for(let x=off;x<W;x+=gap){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=off;y<H;y+=gap){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.restore();
+ // ambient stars
+ for(let i=0;i<55;i++){let x=(i*137.5)%W,y=(i*79.3)%H;ctx.fillStyle=`rgba(100,220,255,${.12+.1*Math.sin(performance.now()*.001+i)})`;ctx.fillRect(x,y,2,2)}
+ ctx.save();if(shake>0){ctx.translate(rand(-shake,shake),rand(-shake,shake));shake*=.86}
+ cores.forEach(c=>{ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.phase);ctx.shadowBlur=18;ctx.shadowColor='#ffe27a';ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.moveTo(0,-c.r);ctx.lineTo(c.r,0);ctx.lineTo(0,c.r);ctx.lineTo(-c.r,0);ctx.closePath();ctx.fill();ctx.restore()});
+ enemies.forEach(e=>{ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.phase);ctx.shadowBlur=18;ctx.shadowColor=e.color;ctx.fillStyle=e.color;ctx.beginPath();for(let j=0;j<6;j++){let a=j*Math.PI/3;ctx.lineTo(Math.cos(a)*e.r,Math.sin(a)*e.r)}ctx.closePath();ctx.fill();ctx.fillStyle='#170c27';ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();ctx.restore()});
+ if(player){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.shadowBlur=player.inv>0?30:22;ctx.shadowColor='#51f6ff';ctx.fillStyle=player.inv>0?'#ffffff':'#51f6ff';ctx.beginPath();ctx.moveTo(19,0);ctx.lineTo(-12,-11);ctx.lineTo(-7,0);ctx.lineTo(-12,11);ctx.closePath();ctx.fill();ctx.fillStyle='#0a1b35';ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();ctx.restore()}
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.shadowBlur=10;ctx.shadowColor=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});ctx.restore();
+ if(state==='play'){ctx.fillStyle='#9bb6d3';ctx.font='11px system-ui';ctx.fillText('DASH '+(dashCool<=0?'READY':dashCool.toFixed(1)+'s'),W-100,H-18)}
+}
+function loop(t){if(state!=='play')return;let dt=Math.min(.035,(t-last)/1000);last=t;update(dt);draw();if(state==='play')requestAnimationFrame(loop)}
+draw();
+})();
+</script>
+</body></html>
